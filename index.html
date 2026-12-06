@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>WerkstattPlaner – Schnell, Einfach &amp; Mobil</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      overscroll-behavior-y: contain;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 14px);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.8; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-50 min-h-screen flex flex-col select-none">
+
+  <!-- Toast Notification Container (No alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Top App Header -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3.5 py-2.5">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/40 flex items-center justify-center shrink-0 text-orange-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base font-black tracking-tight text-white">WerkstattPlaner</h1>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/35">LITE</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Kalender • Aufträge • Teile • Finanzen</p>
+        </div>
+      </div>
+
+      <button type="button" onclick="openOrderFormModal()"
+        class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-black active:scale-95 transition shadow-md shadow-orange-500/25 shrink-0">
+        + Neuer Auftrag
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Scrollable Content -->
+  <main id="app-main" class="flex-1 max-w-xl w-full mx-auto px-3.5 pt-3 pb-24">
+    <section id="view-calendar" class="space-y-3.5"></section>
+    <section id="view-orders" class="space-y-3.5 hidden"></section>
+    <section id="view-parts" class="space-y-3.5 hidden"></section>
+    <section id="view-finance" class="space-y-3.5 hidden"></section>
+  </main>
+
+  <!-- Fixed 4-Tab Bottom Navigation Bar -->
+  <nav aria-label="Hauptnavigation" class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 pb-safe">
+    <div class="max-w-xl mx-auto grid grid-cols-4 h-16">
+      <button type="button" data-tab="calendar" onclick="switchTab('calendar')"
+        class="nav-btn flex flex-col items-center justify-center gap-0.5 text-orange-500 transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <span class="text-[11px] font-extrabold">Kalender</span>
+      </button>
+
+      <button type="button" data-tab="orders" onclick="switchTab('orders')"
+        class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-200 transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+        </svg>
+        <span class="text-[11px] font-extrabold">Aufträge</span>
+      </button>
+
+      <button type="button" data-tab="parts" onclick="switchTab('parts')"
+        class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-200 transition active:scale-95 relative">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+        <span class="text-[11px] font-extrabold">Teile &amp; Belege</span>
+        <span id="nav-parts-badge" class="hidden absolute top-1.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">0</span>
+      </button>
+
+      <button type="button" data-tab="finance" onclick="switchTab('finance')"
+        class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 hover:text-slate-200 transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="text-[11px] font-extrabold">Finanzen</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal / Drawer Root Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden"></div>
+
+  <!-- Full-Screen Lightbox for Receipts -->
+  <div id="lightbox-root" class="fixed inset-0 z-[70] hidden bg-black/95 flex flex-col"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * WERKSTATTPLANER LITE – SCHLANK, DIREKT & MOBIL
+     * Kern-Datenmodell pro Auftrag:
+     *   - ownerName (Autoinhaber – Freitext + Schnellauswahl)
+     *   - carName   (Auto – Freitext + Schnellauswahl)
+     *   - title     (Was gemacht wird)
+     *   - price     (Ein einziger Gesamtpreis in €)
+     *   - status    ('teile_bestellen' | 'lieferung_offen' | 'bereit' | 'rechnung_offen' | 'geld_offen' | 'bezahlt')
+     *   - date      (Optional: YYYY-MM-DD oder '')
+     *   - time      (Optional: HH:MM oder '')
+     * ============================================================================
+     */
+
+    const STORAGE_KEY = 'werkstattplaner_lite_v1';
+
+    const MONTH_NAMES_DE = [
+      'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+      'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'
+    ];
+
+    const WEEKDAY_SHORT_DE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+    const STATUS_META = {
+      teile_bestellen: {
+        key: 'teile_bestellen',
+        priority: 1,
+        label: 'Teile bestellen',
+        nextKey: 'lieferung_offen',
+        nextLabel: '➔ Bestellt',
+        badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/40',
+        dotClass: 'bg-rose-400'
+      },
+      lieferung_offen: {
+        key: 'lieferung_offen',
+        priority: 2,
+        label: 'Lieferung offen',
+        nextKey: 'bereit',
+        nextLabel: '➔ Teile da',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        dotClass: 'bg-amber-400'
+      },
+      bereit: {
+        key: 'bereit',
+        priority: 3,
+        label: 'Bereit / In Arbeit',
+        nextKey: 'rechnung_offen',
+        nextLabel: '➔ Fertig',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+        dotClass: 'bg-emerald-400'
+      },
+      rechnung_offen: {
+        key: 'rechnung_offen',
+        priority: 4,
+        label: 'Rechnung offen',
+        nextKey: 'geld_offen',
+        nextLabel: '➔ Rechn. raus',
+        badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
+        dotClass: 'bg-sky-400'
+      },
+      geld_offen: {
+        key: 'geld_offen',
+        priority: 5,
+        label: 'Geld ausstehend',
+        nextKey: 'bezahlt',
+        nextLabel: '✓ Archivieren',
+        badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/45',
+        dotClass: 'bg-orange-400'
+      },
+      bezahlt: {
+        key: 'bezahlt',
+        priority: 6,
+        label: 'Bezahlt & Archiviert',
+        nextKey: null,
+        nextLabel: null,
+        badgeClass: 'bg-slate-700/70 text-slate-300 border-slate-600',
+        dotClass: 'bg-slate-400'
+      }
+    };
+
+    const STATUS_ORDER = [
+      'teile_bestellen',
+      'lieferung_offen',
+      'bereit',
+      'rechnung_offen',
+      'geld_offen',
+      'bezahlt'
+    ];
+
+    const PART_STATUS_META = {
+      to_order: {
+        key: 'to_order',
+        label: 'Zu bestellen',
+        badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/40'
+      },
+      ordered: {
+        key: 'ordered',
+        label: 'Bestellt',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+      },
+      delivered: {
+        key: 'delivered',
+        label: 'Geliefert',
+        badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+      }
+    };
+
+    // Global App State
+    let appState = {
+      activeTab: 'calendar',
+      // Calendar Tab
+      calYear: 2026,
+      calMonth: 11, // 11 = Dezember 2026
+      calSelectedDate: '2026-12-06',
+      calViewMode: 'DAY', // 'DAY' | 'PLANNED' | 'UNSCHEDULED'
+      calShowArchived: false, // Standardmäßig AUS: archivierte Aufträge im Kalender ausgeblendet
+      // Orders Tab
+      orderFilter: 'ACTIVE_ALL', // 'ACTIVE_ALL' | 'MISSING_PARTS' | 'READY' | 'MONEY_OPEN' | 'ARCHIVE'
+      orderSortMode: 'STATUS_DATE', // 'STATUS_DATE' | 'DATE_ONLY'
+      orderSearch: '',
+      // Parts Tab
+      partsFilter: 'ALL', // 'ALL' | 'to_order' | 'ordered' | 'delivered'
+      partsSearch: '',
+      partsArchiveOpen: false,
+      checkerOpen: false,
+      checkerPartInput: '',
+      checkerCarInput: '',
+      checkerLoading: false,
+      checkerResult: null,
+      // Finance Tab
+      financePeriod: '2026-12', // 'YYYY-MM' or 'ALL'
+      // Persisted Data
+      orders: [],
+      parts: []
+    };
+
+    // ----------------------------------------------------------------------------
+    // 1. REALISTIC GERMAN SAMPLE DATA (December 2026 & January 2027)
+    // ----------------------------------------------------------------------------
+    function createSampleData() {
+      return {
+        orders: [
+          {
+            id: 'ord-1',
+            ownerName: 'Thomas Becker',
+            carName: 'Mercedes CLK 200 (W209) • HF-TB 209',
+            title: 'Großer Ölwechsel + Luftfilter & Innenraumfilter',
+            price: 150,
+            status: 'bereit',
+            date: '2026-12-06',
+            time: '10:00',
+            createdAt: '2026-11-28T09:15:00'
+          },
+          {
+            id: 'ord-2',
+            ownerName: 'Markus Neumann',
+            carName: 'Škoda Octavia 1.6 TDI • HF-MN 880',
+            title: 'Koppelstangen Vorderachse & Glühkerzen',
+            price: 135,
+            status: 'bereit',
+            date: '2026-12-06',
+            time: '14:30',
+            createdAt: '2026-11-29T16:40:00'
+          },
+          {
+            id: 'ord-3',
+            ownerName: 'Thomas Becker',
+            carName: 'Mercedes CLK 200 (W209) • HF-TB 209',
+            title: 'Keilrippenriemen, Spannrolle & Zündkerzen',
+            price: 195,
+            status: 'teile_bestellen',
+            date: '2026-12-10',
+            time: '16:30',
+            createdAt: '2026-12-02T11:20:00'
+          },
+          {
+            id: 'ord-4',
+            ownerName: 'Stefan Weber',
+            carName: 'VW Golf 7 1.4 TSI • HF-SW 714',
+            title: 'Inspektion, Wischerblätter & Aktivkohlefilter',
+            price: 95,
+            status: 'lieferung_offen',
+            date: '2026-12-12',
+            time: '10:00',
+            createdAt: '2026-12-01T14:05:00'
+          },
+          {
+            id: 'ord-5',
+            ownerName: 'Lukas Richter',
+            carName: 'Audi A4 Avant 2.0 TDI • BI-LR 402',
+            title: 'Radlager vorne rechts erneuern',
+            price: 190,
+            status: 'teile_bestellen',
+            date: '',
+            time: '',
+            createdAt: '2026-12-04T18:10:00'
+          },
+          {
+            id: 'ord-6',
+            ownerName: 'Stefan Weber',
+            carName: 'VW Golf 7 1.4 TSI • HF-SW 714',
+            title: 'Bremsscheiben & Ceramic Beläge Vorderachse',
+            price: 235,
+            status: 'geld_offen',
+            date: '2026-12-03',
+            time: '15:00',
+            createdAt: '2026-11-24T10:30:00'
+          },
+          {
+            id: 'ord-7',
+            ownerName: 'Lukas Richter',
+            carName: 'Audi A4 Avant 2.0 TDI • BI-LR 402',
+            title: 'Koppelstangen vorne & Dieselfilter',
+            price: 140,
+            status: 'rechnung_offen',
+            date: '2026-12-02',
+            time: '16:00',
+            createdAt: '2026-11-25T13:45:00'
+          },
+          {
+            id: 'ord-8',
+            ownerName: 'Markus Neumann',
+            carName: 'Škoda Octavia 1.6 TDI • HF-MN 880',
+            title: 'Bremsbeläge hinten & Bremsflüssigkeit',
+            price: 135,
+            status: 'bezahlt',
+            date: '2026-12-01',
+            time: '09:30',
+            createdAt: '2026-11-20T08:50:00'
+          },
+          {
+            id: 'ord-9',
+            ownerName: 'Lukas Richter',
+            carName: 'Audi A4 Avant 2.0 TDI • BI-LR 402',
+            title: 'Winterräder wuchten & umstecken',
+            price: 45,
+            status: 'bezahlt',
+            date: '2026-11-18',
+            time: '17:00',
+            createdAt: '2026-11-14T15:10:00'
+          },
+          {
+            id: 'ord-11',
+            ownerName: 'Thomas Becker',
+            carName: 'Mercedes CLK 200 (W209) • HF-TB 209',
+            title: 'Batterie erneuert & Fehlerspeicher gelöscht',
+            price: 165,
+            status: 'bezahlt',
+            date: '2026-11-26',
+            time: '16:00',
+            createdAt: '2026-11-22T12:00:00'
+          },
+          {
+            id: 'ord-10',
+            ownerName: 'Lukas Richter',
+            carName: 'Audi A4 Avant 2.0 TDI • BI-LR 402',
+            title: 'Zahnriemen-Satz inkl. Wasserpumpe',
+            price: 370,
+            status: 'teile_bestellen',
+            date: '2027-01-09',
+            time: '09:00',
+            createdAt: '2026-12-05T19:20:00'
+          }
+        ],
+        parts: [
+          {
+            id: 'part-1',
+            ownerName: 'Thomas Becker',
+            carName: 'Mercedes CLK 200 (W209) • HF-TB 209',
+            orderId: 'ord-3',
+            name: 'ContiTech Keilrippenriemen-Satz + NGK Zündkerzen',
+            partNumber: '6PK2260K1',
+            price: 112.50,
+            status: 'to_order',
+            receiptName: '',
+            receiptType: '',
+            receiptData: ''
+          },
+          {
+            id: 'part-2',
+            ownerName: 'Thomas Becker',
+            carName: 'Mercedes CLK 200 (W209) • HF-TB 209',
+            orderId: 'ord-1',
+            name: 'MANN Ölfilter HU 718/5 X + 6L Liqui Moly 5W-40',
+            partNumber: 'HU 718/5 X',
+            price: 83.70,
+            status: 'delivered',
+            receiptName: 'Beleg_CLK_Oel_Filter.jpg',
+            receiptType: 'image/svg+xml',
+            receiptData: createSampleReceiptSVG('AUTODOC SE', 'Thomas Becker • Mercedes CLK (W209)', 'MANN HU 718/5 X + Liqui Moly 5W-40', '83,70 €')
+          },
+          {
+            id: 'part-3',
+            ownerName: 'Stefan Weber',
+            carName: 'VW Golf 7 1.4 TSI • HF-SW 714',
+            orderId: 'ord-4',
+            name: 'Bosch Aerotwin A863S + MANN Aktivkohlefilter',
+            partNumber: '3 397 007 863',
+            price: 38.40,
+            status: 'ordered',
+            receiptName: '',
+            receiptType: '',
+            receiptData: ''
+          },
+          {
+            id: 'part-4',
+            ownerName: 'Stefan Weber',
+            carName: 'VW Golf 7 1.4 TSI • HF-SW 714',
+            orderId: 'ord-6',
+            name: 'ATE Bremsscheiben 288mm + Ceramic Beläge VA',
+            partNumber: '13.0470-7184.2',
+            price: 142.50,
+            status: 'delivered',
+            receiptName: 'kfzteile24_Golf7_ATE.jpg',
+            receiptType: 'image/svg+xml',
+            receiptData: createSampleReceiptSVG('kfzteile24 GmbH', 'Stefan Weber • VW Golf 7', 'ATE Bremsscheiben + Beläge VA', '142,50 €')
+          },
+          {
+            id: 'part-5',
+            ownerName: 'Lukas Richter',
+            carName: 'Audi A4 Avant 2.0 TDI • BI-LR 402',
+            orderId: 'ord-5',
+            name: 'FAG Radlagersatz Vorderachse',
+            partNumber: '713 6109 00',
+            price: 79.90,
+            status: 'to_order',
+            receiptName: '',
+            receiptType: '',
+            receiptData: ''
+          },
+          {
+            id: 'part-6',
+            ownerName: 'Lukas Richter',
+            carName: 'Audi A4 Avant 2.0 TDI • BI-LR 402',
+            orderId: 'ord-10',
+            name: 'ContiTech Zahnriemen-Satz inkl. Wasserpumpe',
+            partNumber: 'CT1139WP1',
+            price: 148.00,
+            status: 'to_order',
+            receiptName: '',
+            receiptType: '',
+            receiptData: ''
+          },
+          {
+            id: 'part-7',
+            ownerName: 'Markus Neumann',
+            carName: 'Škoda Octavia 1.6 TDI • HF-MN 880',
+            orderId: 'ord-8',
+            name: 'TRW Bremsbeläge hinten + ATE DOT 4',
+            partNumber: 'GDB1330',
+            price: 49.00,
+            status: 'delivered',
+            receiptName: 'Daparto_Octavia_TRW.jpg',
+            receiptType: 'image/svg+xml',
+            receiptData: createSampleReceiptSVG('Daparto', 'Markus Neumann • Škoda Octavia', 'TRW Bremsbeläge HA + DOT 4', '49,00 €')
+          }
+        ]
+      };
+    }
+
+    function createSampleReceiptSVG(shop, ownerCar, item, price) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height="700" viewBox="0 0 560 700">
+        <rect width="560" height="700" fill="#f1f5f9"/>
+        <rect x="24" y="24" width="512" height="652" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+        <text x="50" y="80" font-family="monospace" font-size="26" font-weight="bold" fill="#0f172a">${escapeXml(shop)}</text>
+        <text x="50" y="110" font-family="monospace" font-size="15" fill="#64748b">LIEFERBELEG &amp; RECHNUNG</text>
+        <line x1="50" y1="136" x2="510" y2="136" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6,6"/>
+        <text x="50" y="176" font-family="monospace" font-size="15" font-weight="bold" fill="#ea580c">KUNDE / AUTO:</text>
+        <text x="50" y="204" font-family="monospace" font-size="17" font-weight="bold" fill="#0f172a">${escapeXml(ownerCar)}</text>
+        <text x="50" y="254" font-family="monospace" font-size="15" font-weight="bold" fill="#334155">TEIL:</text>
+        <text x="50" y="284" font-family="monospace" font-size="16" fill="#0f172a">${escapeXml(item)}</text>
+        <line x1="50" y1="330" x2="510" y2="330" stroke="#cbd5e1" stroke-width="2"/>
+        <text x="50" y="385" font-family="monospace" font-size="22" font-weight="bold" fill="#0f172a">SUMME:</text>
+        <text x="510" y="385" text-anchor="end" font-family="monospace" font-size="26" font-weight="bold" fill="#059669">${escapeXml(price)}</text>
+        <text x="280" y="540" text-anchor="middle" font-family="monospace" font-size="14" fill="#94a3b8">Gespeichert in WerkstattPlaner</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function escapeXml(str) {
+      return String(str).replace(/[<>&'"]/g, c => ({
+        '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+      }[c]));
+    }
+
+    // ----------------------------------------------------------------------------
+    // 2. PERSISTENCE & HELPERS
+    // ----------------------------------------------------------------------------
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          orders: appState.orders,
+          parts: appState.parts
+        }));
+      } catch (e) {
+        showToast('Speicherlimit erreicht! Bitte Backup erstellen & alte Fotos löschen.', 'error');
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatEuro(val) {
+      return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Number(val) || 0);
+    }
+
+    function formatDateDE(iso) {
+      if (!iso) return 'Ohne Datum';
+      const dateOnly = String(iso).split('T')[0];
+      const p = dateOnly.split('-');
+      return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : dateOnly;
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function getNowISO() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    /**
+     * ============================================================================
+     * SORTIER-ENGINE:
+     * 1. Aktive Aufträge ('STATUS_DATE'):
+     *    - Status-Priorität: 1 (Teile bestellen) -> 5 (Geld ausstehend)
+     *    - Innerhalb desselben Status: Aufsteigend nach Termin-Datum & Uhrzeit
+     *      (Aufträge MIT Termin stehen vor Aufträgen OHNE Termin)
+     *    - Tie-Breaker / ohne Termin: Aufsteigend nach Erstellungsdatum (älteste zuerst)
+     * 2. Nur nach Datum ('DATE_ONLY'):
+     *    - Aufsteigend nach Termin-Datum & Uhrzeit, danach Erstellungsdatum
+     * 3. Archiv ('bezahlt'):
+     *    - Absteigend nach Termin-/Erstellungsdatum (neueste erledigte oben)
+     * ============================================================================
+     */
+    function isOrderArchived(ord) {
+      return ord && ord.status === 'bezahlt';
+    }
+
+    function getSortTimestamp(ord, fallbackOldest = true) {
+      if (ord.date) {
+        const timeStr = ord.time && ord.time.length >= 4 ? ord.time : '23:59';
+        return `${ord.date}T${timeStr}`;
+      }
+      return fallbackOldest ? '9999-12-31T23:59' : '0000-01-01T00:00';
+    }
+
+    function getCreatedTimestamp(ord) {
+      return ord.createdAt || (ord.date ? `${ord.date}T00:00:00` : '2026-12-01T00:00:00');
+    }
+
+    function sortActiveOrders(list, sortMode = appState.orderSortMode) {
+      return [...list].sort((a, b) => {
+        if (sortMode === 'DATE_ONLY') {
+          const dtA = getSortTimestamp(a, true);
+          const dtB = getSortTimestamp(b, true);
+          if (dtA !== dtB) return dtA.localeCompare(dtB);
+          return getCreatedTimestamp(a).localeCompare(getCreatedTimestamp(b));
+        }
+
+        // Default: STATUS_DATE (Status priority -> Appointment date/time -> CreatedAt)
+        const prioA = STATUS_META[a.status]?.priority ?? 99;
+        const prioB = STATUS_META[b.status]?.priority ?? 99;
+        if (prioA !== prioB) return prioA - prioB;
+
+        const dtA = getSortTimestamp(a, true);
+        const dtB = getSortTimestamp(b, true);
+        if (dtA !== dtB) return dtA.localeCompare(dtB);
+
+        return getCreatedTimestamp(a).localeCompare(getCreatedTimestamp(b));
+      });
+    }
+
+    function sortArchivedOrders(list) {
+      return [...list].sort((a, b) => {
+        const keyA = a.date ? `${a.date}T${a.time || '00:00'}` : getCreatedTimestamp(a);
+        const keyB = b.date ? `${b.date}T${b.time || '00:00'}` : getCreatedTimestamp(b);
+        return keyB.localeCompare(keyA); // Neueste zuerst
+      });
+    }
+
+    function getOrderedGroupForOrder(ord) {
+      if (isOrderArchived(ord)) {
+        return sortArchivedOrders(appState.orders.filter(isOrderArchived));
+      }
+      return sortActiveOrders(appState.orders.filter(o => !isOrderArchived(o)));
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function generateId(prefix) {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    }
+
+    function getSurname(fullName) {
+      if (!fullName) return '';
+      const parts = fullName.trim().split(/\s+/);
+      return parts.length > 1 ? parts[parts.length - 1] : parts[0];
+    }
+
+    function getKnownOwners() {
+      const set = new Set();
+      appState.orders.forEach(o => { if (o.ownerName?.trim()) set.add(o.ownerName.trim()); });
+      appState.parts.forEach(p => { if (p.ownerName?.trim()) set.add(p.ownerName.trim()); });
+      return Array.from(set);
+    }
+
+    function getKnownCars() {
+      const set = new Set();
+      appState.orders.forEach(o => { if (o.carName?.trim()) set.add(o.carName.trim()); });
+      appState.parts.forEach(p => { if (p.carName?.trim()) set.add(p.carName.trim()); });
+      return Array.from(set);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 border-emerald-400/40 text-white',
+        info: 'bg-slate-800 border-orange-500/50 text-orange-200',
+        error: 'bg-rose-600 border-rose-400/40 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold flex items-center justify-between transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 260);
+      }, 2500);
+    }
+
+    function copyText(text, label = 'Kopiert') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label}: ${text}`, 'success');
+      } catch (e) {
+        showToast('Kopieren fehlgeschlagen', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function processReceiptFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) return reject(new Error('Keine Datei gewählt'));
+        if (file.type === 'application/pdf') {
+          if (file.size > 4 * 1024 * 1024) {
+            return reject(new Error('PDF größer als 4 MB. Bitte Foto aufnehmen.'));
+          }
+          const reader = new FileReader();
+          reader.onload = () => resolve({ name: file.name, type: 'application/pdf', data: reader.result });
+          reader.onerror = () => reject(new Error('PDF Lesefehler'));
+          reader.readAsDataURL(file);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const MAX_DIM = 1100;
+            let w = img.width;
+            let h = img.height;
+            if (w > MAX_DIM || h > MAX_DIM) {
+              if (w >= h) { h = Math.round((h * MAX_DIM) / w); w = MAX_DIM; }
+              else { w = Math.round((w * MAX_DIM) / h); h = MAX_DIM; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve({
+              name: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+              type: 'image/jpeg',
+              data: canvas.toDataURL('image/jpeg', 0.72)
+            });
+          };
+          img.onerror = () => reject(new Error('Bild konnte nicht geladen werden'));
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => reject(new Error('Lesefehler'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. TAB ROUTING & BADGES
+    // ----------------------------------------------------------------------------
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      ['calendar', 'orders', 'parts', 'finance'].forEach(t => {
+        const el = document.getElementById(`view-${t}`);
+        if (el) el.classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-orange-500', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+      });
+
+      renderAll();
+    }
+
+    function renderAll() {
+      updateNavBadges();
+      if (appState.activeTab === 'calendar') renderCalendarTab();
+      if (appState.activeTab === 'orders') renderOrdersTab();
+      if (appState.activeTab === 'parts') renderPartsTab();
+      if (appState.activeTab === 'finance') renderFinanceTab();
+    }
+
+    function updateNavBadges() {
+      const openParts = appState.parts.filter(p => p.status !== 'delivered').length;
+      const badge = document.getElementById('nav-parts-badge');
+      if (badge) {
+        if (openParts > 0) {
+          badge.textContent = String(openParts);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. TAB 1: KALENDER (MONATSRASTER + TAGESLISTE / ALLE GEPLANTEN / OHNE DATUM)
+    // ----------------------------------------------------------------------------
+    function renderCalendarTab() {
+      const container = document.getElementById('view-calendar');
+      const year = appState.calYear;
+      const month = appState.calMonth;
+      const todayISO = getTodayISO();
+
+      const firstDay = new Date(year, month, 1);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const startWeekday = (firstDay.getDay() + 6) % 7;
+
+      const pad = n => String(n).padStart(2, '0');
+      const monthPrefix = `${year}-${pad(month + 1)}`;
+
+      // Filter out archived orders unless user toggled calShowArchived ON
+      const visibleOrders = appState.orders.filter(ord => appState.calShowArchived || !isOrderArchived(ord));
+      const archivedCount = appState.orders.filter(isOrderArchived).length;
+
+      // Group orders with date
+      const ordersByDate = {};
+      visibleOrders.forEach(ord => {
+        if (!ord.date) return;
+        if (!ordersByDate[ord.date]) ordersByDate[ord.date] = [];
+        ordersByDate[ord.date].push(ord);
+      });
+
+      Object.values(ordersByDate).forEach(list => {
+        list.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      });
+
+      // Build Calendar Cells
+      let cellsHTML = '';
+      for (let i = 0; i < startWeekday; i++) {
+        cellsHTML += `<div class="h-16 sm:h-20 rounded-xl bg-slate-900/40 border border-slate-800/40"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${monthPrefix}-${pad(day)}`;
+        const dayOrders = ordersByDate[iso] || [];
+        const isSelected = appState.calSelectedDate === iso && appState.calViewMode === 'DAY';
+        const isToday = todayISO === iso;
+
+        cellsHTML += `
+          <button type="button" onclick="selectCalendarDate('${iso}')"
+            class="h-16 sm:h-20 rounded-xl p-1 flex flex-col justify-between items-stretch border transition active:scale-95 overflow-hidden ${
+              isSelected
+                ? 'bg-orange-500/20 border-orange-500 ring-2 ring-orange-500/40'
+                : dayOrders.length > 0
+                  ? 'bg-slate-800 border-slate-700 hover:border-slate-500'
+                  : 'bg-slate-800/45 border-slate-800/80 hover:bg-slate-800/70'
+            }">
+            <div class="w-full flex items-center justify-between px-0.5">
+              <span class="text-xs font-black ${
+                isToday
+                  ? 'px-1.5 py-0.2 rounded-md bg-orange-500 text-slate-950'
+                  : isSelected ? 'text-orange-400' : 'text-slate-200'
+              }">${day}</span>
+              ${dayOrders.length > 0 ? `<span class="text-[9px] font-black text-slate-400">${dayOrders.length}</span>` : ''}
+            </div>
+
+            <div class="w-full space-y-0.5 overflow-hidden">
+              ${dayOrders.slice(0, 2).map(o => {
+                const st = STATUS_META[o.status] || STATUS_META.teile_bestellen;
+                return `
+                  <div class="flex items-center gap-1 px-0.5">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dotClass}"></span>
+                    <span class="text-[9px] sm:text-[10px] font-extrabold truncate ${isOrderArchived(o) ? 'text-slate-400 line-through' : 'text-slate-100'}">${escapeHTML(getSurname(o.ownerName))}</span>
+                  </div>
+                `;
+              }).join('')}
+              ${dayOrders.length > 2 ? `<div class="text-[8px] font-bold text-orange-400 text-left px-0.5">+${dayOrders.length - 2} mehr</div>` : ''}
+            </div>
+          </button>
+        `;
+      }
+
+      // Agenda content based on mode: 'DAY' | 'PLANNED' | 'UNSCHEDULED'
+      const unscheduledOrders = sortActiveOrders(visibleOrders.filter(o => !o.date));
+      let agendaHTML = '';
+
+      if (appState.calViewMode === 'DAY') {
+        const dayOrders = ordersByDate[appState.calSelectedDate] || [];
+        agendaHTML = `
+          <div class="flex items-center justify-between gap-2 px-0.5">
+            <div>
+              <h3 class="text-sm font-black text-white">
+                📅 ${formatDateDE(appState.calSelectedDate)}${appState.calSelectedDate === todayISO ? ' • Heute' : ''}
+              </h3>
+              <p class="text-[11px] text-slate-400">${dayOrders.length} ${dayOrders.length === 1 ? 'Auftrag' : 'Aufträge'} an diesem Tag</p>
+            </div>
+            <button type="button" onclick="openOrderFormModal(null, { date: '${appState.calSelectedDate}' })"
+              class="px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-black active:scale-95">
+              + Termin hier
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            ${dayOrders.length === 0 ? `
+              <div class="bg-slate-800/60 border border-slate-800 rounded-2xl p-6 text-center space-y-2">
+                <div class="text-xs font-semibold text-slate-400">Keine offenen Termine am ${formatDateDE(appState.calSelectedDate)}.</div>
+                <button type="button" onclick="openOrderFormModal(null, { date: '${appState.calSelectedDate}' })"
+                  class="px-3.5 py-2 rounded-xl bg-orange-500 text-slate-950 text-xs font-extrabold">
+                  + Auftrag für diesen Tag anlegen
+                </button>
+              </div>
+            ` : dayOrders.map(ord => renderCompactOrderCard(ord, false)).join('')}
+          </div>
+        `;
+      } else if (appState.calViewMode === 'PLANNED') {
+        const planned = visibleOrders
+          .filter(o => Boolean(o.date))
+          .sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`));
+
+        agendaHTML = `
+          <div class="space-y-2.5">
+            ${planned.length === 0 ? `
+              <div class="bg-slate-800/60 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                Keine geplanten Termine vorhanden.
+              </div>
+            ` : planned.map(ord => renderCompactOrderCard(ord, true)).join('')}
+          </div>
+        `;
+      } else {
+        agendaHTML = `
+          <div class="space-y-2.5">
+            ${unscheduledOrders.length === 0 ? `
+              <div class="bg-slate-800/60 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+                Alle offenen Aufträge haben bereits ein Datum!
+              </div>
+            ` : unscheduledOrders.map(ord => renderCompactOrderCard(ord, true)).join('')}
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <!-- Month Calendar Card -->
+        <div class="bg-slate-800 border border-slate-700/80 rounded-2xl p-3 space-y-2.5 shadow-md">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="shiftCalendarMonth(-1)" aria-label="Vorheriger Monat"
+              class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 font-black active:scale-95">
+              ◀
+            </button>
+
+            <h2 class="text-base sm:text-lg font-black text-white">
+              ${MONTH_NAMES_DE[month]} ${year}
+            </h2>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="jumpCalendarToday()"
+                class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-orange-400 active:scale-95">
+                Heute
+              </button>
+              <button type="button" onclick="shiftCalendarMonth(1)" aria-label="Nächster Monat"
+                class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 font-black active:scale-95">
+                ▶
+              </button>
+            </div>
+          </div>
+
+          <!-- Weekdays Mo - So -->
+          <div class="grid grid-cols-7 gap-1 text-center">
+            ${WEEKDAY_SHORT_DE.map((wd, i) => `
+              <div class="text-[10px] font-extrabold uppercase ${i >= 5 ? 'text-orange-400' : 'text-slate-400'}">${wd}</div>
+            `).join('')}
+          </div>
+
+          <!-- Day Grid -->
+          <div class="grid grid-cols-7 gap-1">
+            ${cellsHTML}
+          </div>
+
+          <!-- Subtle Archive Toggle -->
+          <div class="pt-2 border-t border-slate-700/60 flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">
+              ${appState.calShowArchived ? 'Archivierte Termine eingeblendet' : `${archivedCount} archivierte ausgeblendet`}
+            </span>
+            <button type="button" onclick="appState.calShowArchived = !appState.calShowArchived; renderCalendarTab();"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                appState.calShowArchived
+                  ? 'bg-orange-500/20 border-orange-500/40 text-orange-300'
+                  : 'bg-slate-900 border-slate-700 text-slate-400'
+              }">
+              📦 Archivierte: ${appState.calShowArchived ? 'AN' : 'AUS'}
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Way Toggle: Gewählter Tag | Alle geplanten | Ohne Datum -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-800 p-1.5 rounded-2xl border border-slate-700">
+          <button type="button" onclick="appState.calViewMode='DAY'; renderCalendarTab();"
+            class="py-2 px-2 rounded-xl text-[11px] font-extrabold transition ${
+              appState.calViewMode === 'DAY' ? 'bg-orange-500 text-slate-950' : 'text-slate-300'
+            }">
+            Tag (${formatDateDE(appState.calSelectedDate).slice(0, 5)})
+          </button>
+          <button type="button" onclick="appState.calViewMode='PLANNED'; renderCalendarTab();"
+            class="py-2 px-2 rounded-xl text-[11px] font-extrabold transition ${
+              appState.calViewMode === 'PLANNED' ? 'bg-orange-500 text-slate-950' : 'text-slate-300'
+            }">
+            Alle geplanten
+          </button>
+          <button type="button" onclick="appState.calViewMode='UNSCHEDULED'; renderCalendarTab();"
+            class="py-2 px-2 rounded-xl text-[11px] font-extrabold transition ${
+              appState.calViewMode === 'UNSCHEDULED' ? 'bg-orange-500 text-slate-950' : 'text-slate-300'
+            }">
+            Ohne Datum (${unscheduledOrders.length})
+          </button>
+        </div>
+
+        ${agendaHTML}
+      `;
+    }
+
+    function selectCalendarDate(iso) {
+      appState.calSelectedDate = iso;
+      appState.calViewMode = 'DAY';
+      renderCalendarTab();
+    }
+
+    function shiftCalendarMonth(delta) {
+      let m = appState.calMonth + delta;
+      let y = appState.calYear;
+      if (m < 0) { m = 11; y -= 1; }
+      if (m > 11) { m = 0; y += 1; }
+      appState.calMonth = m;
+      appState.calYear = y;
+      const pad = n => String(n).padStart(2, '0');
+      appState.calSelectedDate = `${y}-${pad(m + 1)}-01`;
+      renderCalendarTab();
+    }
+
+    function jumpCalendarToday() {
+      const today = getTodayISO();
+      const parts = today.split('-');
+      appState.calYear = parseInt(parts[0], 10);
+      appState.calMonth = parseInt(parts[1], 10) - 1;
+      appState.calSelectedDate = today;
+      appState.calViewMode = 'DAY';
+      renderCalendarTab();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. TAB 2: AUFTRÄGE (AKTIVE LISTE vs. ARCHIV + STATUS-/DATUM-SORTIERUNG)
+    // ----------------------------------------------------------------------------
+    function renderOrdersTab() {
+      const container = document.getElementById('view-orders');
+
+      const activeOrders = appState.orders.filter(o => !isOrderArchived(o));
+      const archivedOrders = appState.orders.filter(isOrderArchived);
+
+      const missingCount = activeOrders.filter(o => o.status === 'teile_bestellen' || o.status === 'lieferung_offen').length;
+      const readyCount = activeOrders.filter(o => o.status === 'bereit').length;
+      const moneyCount = activeOrders.filter(o => o.status === 'rechnung_offen' || o.status === 'geld_offen').length;
+
+      const chips = [
+        { key: 'ACTIVE_ALL', label: `Alle offenen (${activeOrders.length})` },
+        { key: 'MISSING_PARTS', label: `Teile fehlen (${missingCount})` },
+        { key: 'READY', label: `Bereit (${readyCount})` },
+        { key: 'MONEY_OPEN', label: `Geld offen (${moneyCount})` },
+        { key: 'ARCHIVE', label: `📦 Archiv (${archivedOrders.length})` }
+      ];
+
+      const isArchiveView = appState.orderFilter === 'ARCHIVE';
+      const q = (appState.orderSearch || '').trim().toLowerCase();
+
+      let baseList = isArchiveView ? archivedOrders : activeOrders;
+
+      if (!isArchiveView) {
+        if (appState.orderFilter === 'MISSING_PARTS') {
+          baseList = baseList.filter(o => o.status === 'teile_bestellen' || o.status === 'lieferung_offen');
+        } else if (appState.orderFilter === 'READY') {
+          baseList = baseList.filter(o => o.status === 'bereit');
+        } else if (appState.orderFilter === 'MONEY_OPEN') {
+          baseList = baseList.filter(o => o.status === 'rechnung_offen' || o.status === 'geld_offen');
+        }
+      }
+
+      if (q) {
+        baseList = baseList.filter(o => `${o.ownerName} ${o.carName} ${o.title}`.toLowerCase().includes(q));
+      }
+
+      const sortedList = isArchiveView
+        ? sortArchivedOrders(baseList)
+        : sortActiveOrders(baseList, appState.orderSortMode);
+
+      container.innerHTML = `
+        <!-- Search & Sort Bar -->
+        <div class="flex items-center gap-2">
+          <input type="text" value="${escapeHTML(appState.orderSearch)}"
+            oninput="appState.orderSearch = this.value; renderOrdersTab();"
+            placeholder="🔍 Nach Inhaber, Auto oder Reparatur suchen..."
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none" />
+
+          ${!isArchiveView ? `
+            <button type="button"
+              onclick="appState.orderSortMode = appState.orderSortMode === 'STATUS_DATE' ? 'DATE_ONLY' : 'STATUS_DATE'; renderOrdersTab();"
+              title="Sortierung wechseln"
+              class="shrink-0 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-orange-400 active:scale-95">
+              ${appState.orderSortMode === 'STATUS_DATE' ? '⇅ Status & Datum' : '⇅ Nur Datum'}
+            </button>
+          ` : ''}
+        </div>
+
+        <!-- Filter Chips (Active Filters + Separate Archive Chip) -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          ${chips.map(c => {
+            const isSelected = appState.orderFilter === c.key;
+            const isArchChip = c.key === 'ARCHIVE';
+            return `
+              <button type="button" onclick="appState.orderFilter='${c.key}'; renderOrdersTab();"
+                class="px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                  isSelected
+                    ? isArchChip
+                      ? 'bg-slate-200 text-slate-950'
+                      : 'bg-orange-500 text-slate-950'
+                    : isArchChip
+                      ? 'bg-slate-900 text-slate-300 border border-slate-600'
+                      : 'bg-slate-800 text-slate-300 border border-slate-700'
+                }">${c.label}</button>
+            `;
+          }).join('')}
+        </div>
+
+        ${isArchiveView ? `
+          <div class="bg-slate-800/70 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-300">
+              📦 <strong class="text-white">Archiv:</strong> Alle bezahlten &amp; fertigen Aufträge (neueste oben).
+            </div>
+          </div>
+        ` : `
+          <div class="flex items-center justify-between px-1 text-[11px] text-slate-400">
+            <span>
+              Sortiert: <strong class="text-slate-200">${appState.orderSortMode === 'STATUS_DATE' ? 'Status ➔ Termin ➔ Erstellt' : 'Termin-Datum ➔ Erstellt'}</strong>
+            </span>
+            ${archivedOrders.length > 0 ? `
+              <button type="button" onclick="appState.orderFilter='ARCHIVE'; renderOrdersTab();"
+                class="text-slate-400 hover:text-orange-400 font-bold underline">
+                📦 Archiv (${archivedOrders.length})
+              </button>
+            ` : ''}
+          </div>
+        `}
+
+        <!-- Order Cards -->
+        <div class="space-y-2.5">
+          ${sortedList.length === 0 ? `
+            <div class="bg-slate-800/60 border border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-400">
+              ${isArchiveView ? 'Noch keine abgeschlossenen Aufträge im Archiv.' : 'Keine offenen Aufträge in dieser Ansicht.'}
+            </div>
+          ` : sortedList.map(ord => renderCompactOrderCard(ord, true)).join('')}
+        </div>
+      `;
+    }
+
+    function renderCompactOrderCard(ord, showDate = true) {
+      const meta = STATUS_META[ord.status] || STATUS_META.teile_bestellen;
+      const archived = isOrderArchived(ord);
+
+      const dateParts = [];
+      if (showDate) {
+        dateParts.push(ord.date ? `📅 ${formatDateDE(ord.date)}` : '📅 Ohne Termin');
+      }
+      if (ord.time) {
+        dateParts.push(`🕒 ${escapeHTML(ord.time)} Uhr`);
+      }
+      if (ord.createdAt) {
+        dateParts.push(`Erstellt: ${formatDateDE(ord.createdAt)}`);
+      }
+
+      return `
+        <article onclick="openOrderDetailModal('${ord.id}')" role="button" tabindex="0"
+          class="${archived ? 'bg-slate-800/65 border-slate-700/60' : 'bg-slate-800 hover:bg-slate-800/90 border-slate-700/80'} border rounded-2xl p-3.5 shadow-md cursor-pointer active:scale-[0.99] transition space-y-2">
+
+          <!-- Top: Owner Name & Status Badge -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-base font-black text-white truncate">👤 ${escapeHTML(ord.ownerName || 'Ohne Name')}</div>
+              <div class="text-xs font-bold text-orange-400 truncate mt-0.5">🚗 ${escapeHTML(ord.carName || 'Ohne Auto')}</div>
+            </div>
+
+            <span class="shrink-0 px-2.5 py-1 rounded-xl text-[10px] font-extrabold border ${meta.badgeClass}">
+              ${meta.label}
+            </span>
+          </div>
+
+          <!-- Middle: What needs to be done -->
+          <div class="text-sm font-extrabold leading-snug ${archived ? 'line-through text-slate-400' : 'text-slate-100'}">
+            🔧 ${escapeHTML(ord.title)}
+          </div>
+
+          <!-- Bottom: Dates + Price + 1-Click Action -->
+          <div class="pt-2 border-t border-slate-700/70 flex items-center justify-between gap-2">
+            <div class="text-[10px] sm:text-[11px] font-semibold text-slate-400 truncate">
+              ${dateParts.join(' • ')}
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-sm font-black ${archived ? 'text-emerald-400' : 'text-white'}">${formatEuro(ord.price)}</span>
+
+              ${archived ? `
+                <button type="button" onclick="event.stopPropagation(); reopenOrder('${ord.id}', 'geld_offen')"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-orange-500 hover:text-slate-950 border border-slate-600 text-[11px] font-extrabold text-slate-200 transition">
+                  ↩ Wieder öffnen
+                </button>
+              ` : `
+                ${meta.nextKey ? `
+                  <button type="button" onclick="event.stopPropagation(); advanceOrderStatus('${ord.id}', '${meta.nextKey}')"
+                    class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-orange-500 hover:text-slate-950 border border-slate-700 text-[11px] font-extrabold text-orange-400 transition">
+                    ${meta.nextLabel}
+                  </button>
+                ` : ''}
+                ${ord.status !== 'geld_offen' ? `
+                  <button type="button" onclick="event.stopPropagation(); advanceOrderStatus('${ord.id}', 'bezahlt')"
+                    title="Direkt abschließen & archivieren"
+                    class="px-2 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[11px] font-extrabold transition">
+                    ✓
+                  </button>
+                ` : ''}
+              `}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function advanceOrderStatus(orderId, nextKey) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = nextKey;
+
+      // Sync linked parts automatically if moving forward
+      if (nextKey === 'lieferung_offen') {
+        appState.parts.forEach(p => { if (p.orderId === orderId && p.status === 'to_order') p.status = 'ordered'; });
+      }
+      if (nextKey === 'bereit') {
+        appState.parts.forEach(p => { if (p.orderId === orderId && p.status !== 'delivered') p.status = 'delivered'; });
+      }
+
+      saveState();
+      renderAll();
+      if (nextKey === 'bezahlt') {
+        showToast('✓ Abgeschlossen & ins Archiv verschoben!', 'success');
+      } else {
+        showToast(`Status: ${STATUS_META[nextKey]?.label}`, 'success');
+      }
+    }
+
+    function reopenOrder(orderId, targetStatus = 'geld_offen') {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = targetStatus;
+      saveState();
+      renderAll();
+      showToast('↩ Auftrag wieder geöffnet', 'info');
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. ORDER DETAIL MODAL WITH QUICK-SWITCHER (◀ Vorheriger / Nächster ▶)
+    // ----------------------------------------------------------------------------
+    function openOrderDetailModal(orderId) {
+      const targetOrd = appState.orders.find(o => o.id === orderId);
+      if (!targetOrd) return;
+
+      // Switcher cycles cleanly within the active group OR within the archived group
+      const groupList = getOrderedGroupForOrder(targetOrd);
+      const idx = groupList.findIndex(o => o.id === orderId);
+      const ord = groupList[idx];
+      const archived = isOrderArchived(ord);
+
+      const prevOrd = idx > 0 ? groupList[idx - 1] : groupList[groupList.length - 1];
+      const nextOrd = idx < groupList.length - 1 ? groupList[idx + 1] : groupList[0];
+      const linkedParts = appState.parts.filter(p => p.orderId === ord.id);
+
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.classList.remove('hidden');
+
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/90 backdrop-blur-xs flex flex-col sm:items-center sm:justify-center sm:p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-slate-900 border-t sm:border border-slate-700 w-full max-w-xl h-full sm:h-[90vh] sm:rounded-3xl flex flex-col overflow-hidden animate-slide-up">
+
+            <!-- TOP QUICK-SWITCHER -->
+            <div class="bg-slate-950 border-b border-slate-800 px-3 pt-3 pb-2.5 space-y-2 shrink-0">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" onclick="openOrderDetailModal('${prevOrd.id}')"
+                  class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold text-slate-200 active:scale-95">
+                  ◀ Vorheriger
+                </button>
+
+                <span class="text-[11px] font-bold text-slate-400">
+                  ${archived ? '📦 Archiv' : 'Offen'} ${idx + 1} von ${groupList.length}
+                </span>
+
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openOrderDetailModal('${nextOrd.id}')"
+                    class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold text-slate-200 active:scale-95">
+                    Nächster ▶
+                  </button>
+                  <button type="button" onclick="closeModal()" aria-label="Schließen"
+                    class="p-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">✕</button>
+                </div>
+              </div>
+
+              <!-- Horizontal Quick-Select Chips within the active or archived group -->
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                ${groupList.map(item => {
+                  const isCurr = item.id === ord.id;
+                  const st = STATUS_META[item.status] || STATUS_META.teile_bestellen;
+                  return `
+                    <button type="button" onclick="openOrderDetailModal('${item.id}')"
+                      class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border flex items-center gap-1.5 transition shrink-0 ${
+                        isCurr
+                          ? 'bg-orange-500 text-slate-950 border-orange-400'
+                          : 'bg-slate-800/80 text-slate-300 border-slate-700/80'
+                      }">
+                      <span class="w-2 h-2 rounded-full ${isCurr ? 'bg-slate-950' : st.dotClass}"></span>
+                      <span>${escapeHTML(item.ownerName)}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- SCROLLABLE BODY -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+              <!-- Meta Banner: Termin & Erstellungsdatum + Archive/Reopen CTA -->
+              <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-[11px] text-slate-300 space-y-0.5">
+                  <div>📅 Termin: <strong class="text-white">${ord.date ? `${formatDateDE(ord.date)}${ord.time ? ` um ${ord.time} Uhr` : ''}` : 'Nicht festgelegt'}</strong></div>
+                  <div class="text-slate-400">🕒 Erstellt am: ${formatDateDE(ord.createdAt)}</div>
+                </div>
+
+                ${archived ? `
+                  <button type="button" onclick="reopenOrderFromModal('${ord.id}')"
+                    class="px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-black active:scale-95">
+                    ↩ Wieder öffnen
+                  </button>
+                ` : `
+                  <button type="button" onclick="archiveOrderFromModal('${ord.id}')"
+                    class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black active:scale-95">
+                    ✓ Abschließen &amp; Archivieren
+                  </button>
+                `}
+              </div>
+
+              <!-- Direct Inline Edit Form for All Fields -->
+              <form onsubmit="saveInlineOrderDetail(event, '${ord.id}')" class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-orange-400 mb-1">Autoinhaber</label>
+                    <input type="text" name="ownerName" required value="${escapeHTML(ord.ownerName)}"
+                      class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-orange-400 mb-1">Auto</label>
+                    <input type="text" name="carName" required value="${escapeHTML(ord.carName)}"
+                      class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-bold" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Was gemacht wird</label>
+                  <input type="text" name="title" required value="${escapeHTML(ord.title)}"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-extrabold" />
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-emerald-400 mb-1">Preis (€)</label>
+                    <input type="number" step="0.01" min="0" name="price" value="${ord.price}"
+                      class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-black" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Datum (opt.)</label>
+                    <input type="date" name="date" value="${ord.date || ''}"
+                      class="w-full px-2 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Uhrzeit (opt.)</label>
+                    <input type="time" name="time" value="${ord.time || ''}"
+                      class="w-full px-2 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold" />
+                  </div>
+                </div>
+
+                <button type="submit"
+                  class="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-xs active:scale-95 transition">
+                  ✓ Änderungen speichern
+                </button>
+              </form>
+
+              <!-- 6-Status Quick Switcher -->
+              <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-2">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Status antippen:</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  ${STATUS_ORDER.map(k => {
+                    const m = STATUS_META[k];
+                    const active = ord.status === k;
+                    return `
+                      <button type="button" onclick="setOrderStatusFromModal('${ord.id}', '${k}')"
+                        class="px-2.5 py-2.5 rounded-xl text-[11px] font-extrabold border text-left transition ${
+                          active ? m.badgeClass + ' ring-2 ring-orange-400/60' : 'bg-slate-900/80 text-slate-400 border-slate-700/80'
+                        }">
+                        ${active ? '● ' : ''}${m.label}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- Assigned Parts & Receipts -->
+              <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-orange-400">
+                    Zugeordnete Teile &amp; Belege (${linkedParts.length})
+                  </h3>
+                  <button type="button" onclick="openPartFormModal(null, { ownerName: '${escapeHTML(ord.ownerName)}', carName: '${escapeHTML(ord.carName)}', orderId: '${ord.id}' })"
+                    class="px-3 py-1.5 rounded-xl bg-orange-500 text-slate-950 text-xs font-black">
+                    + Teil / Beleg
+                  </button>
+                </div>
+
+                ${linkedParts.length === 0 ? `
+                  <p class="text-xs text-slate-400 bg-slate-900/60 p-3 rounded-xl border border-slate-800">
+                    Noch keine Teile oder Lieferbelege zugeordnet.
+                  </p>
+                ` : `
+                  <div class="space-y-2">
+                    ${linkedParts.map(p => `
+                      <div class="p-3 rounded-xl bg-slate-900 border border-slate-700/80 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0">
+                            <div class="text-xs sm:text-sm font-extrabold text-white">${escapeHTML(p.name)}</div>
+                            <div class="text-[11px] font-mono text-slate-400">Art.-Nr.: ${escapeHTML(p.partNumber || '-')}</div>
+                          </div>
+                          <span class="text-xs font-black text-white shrink-0">${formatEuro(p.price)}</span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800">
+                          <div class="flex items-center gap-1">
+                            ${['to_order', 'ordered', 'delivered'].map(stKey => {
+                              const stInfo = PART_STATUS_META[stKey];
+                              const active = p.status === stKey;
+                              return `
+                                <button type="button" onclick="setPartStatusFromOrderModal('${p.id}', '${stKey}', '${ord.id}')"
+                                  class="px-2 py-1 rounded-lg text-[10px] font-extrabold border ${
+                                    active ? stInfo.badgeClass : 'bg-slate-800/70 text-slate-500 border-slate-700/60'
+                                  }">
+                                  ${stInfo.label}
+                                </button>
+                              `;
+                            }).join('')}
+                          </div>
+
+                          ${p.receiptData ? `
+                            <button type="button" onclick="openReceiptLightbox('${p.id}')"
+                              class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
+                              📄 Beleg
+                            </button>
+                          ` : `
+                            <button type="button" onclick="openPartFormModal('${p.id}')"
+                              class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-orange-400 text-[11px] font-bold">
+                              📷 Foto
+                            </button>
+                          `}
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+
+            <!-- Footer: Delete -->
+            <div class="p-3 bg-slate-950 border-t border-slate-800 shrink-0">
+              <button type="button" onclick="deleteOrder('${ord.id}')"
+                class="w-full py-2.5 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-300 text-xs font-extrabold">
+                Auftrag löschen
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function archiveOrderFromModal(orderId) {
+      advanceOrderStatus(orderId, 'bezahlt');
+      closeModal();
+    }
+
+    function reopenOrderFromModal(orderId) {
+      reopenOrder(orderId, 'geld_offen');
+      openOrderDetailModal(orderId);
+    }
+
+    function setPartStatusFromOrderModal(partId, statusKey, orderId) {
+      const part = appState.parts.find(p => p.id === partId);
+      if (!part) return;
+      part.status = statusKey;
+      saveState();
+      renderAll();
+      openOrderDetailModal(orderId);
+      showToast(`Teil: ${PART_STATUS_META[statusKey]?.label}`, 'success');
+    }
+
+    function deleteOrder(orderId) {
+      appState.orders = appState.orders.filter(o => o.id !== orderId);
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Auftrag gelöscht', 'info');
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. ULTRA-FAST "+ NEUER AUFTRAG" MODAL (10-SECOND INPUT)
+    // ----------------------------------------------------------------------------
+    function openOrderFormModal(orderId = null, prefill = {}) {
+      const existing = orderId ? appState.orders.find(o => o.id === orderId) : null;
+      const knownOwners = getKnownOwners();
+      const knownCars = getKnownCars();
+
+      const data = existing || {
+        id: null,
+        ownerName: prefill.ownerName || '',
+        carName: prefill.carName || '',
+        title: '',
+        price: '',
+        status: 'teile_bestellen',
+        date: prefill.date || '',
+        time: ''
+      };
+
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.classList.remove('hidden');
+
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeModal()">
+          <form onsubmit="saveNewOrderForm(event, '${data.id || ''}')"
+            class="bg-slate-900 border-t sm:border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col animate-slide-up">
+
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+              <h2 class="text-lg font-black text-white">${existing ? 'Auftrag bearbeiten' : 'Neuer Auftrag'}</h2>
+              <button type="button" onclick="closeModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400">✕</button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-3.5">
+              <!-- 1. Autoinhaber (Free text + Quick Chips) -->
+              <div>
+                <label class="block text-xs font-extrabold text-orange-400 mb-1">Autoinhaber *</label>
+                <input type="text" id="new-ord-owner" name="ownerName" list="owners-datalist" required
+                  value="${escapeHTML(data.ownerName)}" placeholder="Name eintippen oder unten antippen..."
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-bold focus:border-orange-500 focus:outline-none" />
+                <datalist id="owners-datalist">
+                  ${knownOwners.map(n => `<option value="${escapeHTML(n)}">`).join('')}
+                </datalist>
+                ${knownOwners.length > 0 ? `
+                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1.5">
+                    ${knownOwners.map(n => `
+                      <button type="button" onclick="selectOwnerChip('${escapeHTML(n)}')"
+                        class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-orange-500 hover:text-slate-950 border border-slate-700 text-[11px] font-bold text-slate-200 whitespace-nowrap shrink-0">
+                        ${escapeHTML(n)}
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- 2. Auto (Free text + Quick Chips) -->
+              <div>
+                <label class="block text-xs font-extrabold text-orange-400 mb-1">Auto *</label>
+                <input type="text" id="new-ord-car" name="carName" list="cars-datalist" required
+                  value="${escapeHTML(data.carName)}" placeholder="Auto & Kennzeichen eintippen oder antippen..."
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-bold focus:border-orange-500 focus:outline-none" />
+                <datalist id="cars-datalist">
+                  ${knownCars.map(c => `<option value="${escapeHTML(c)}">`).join('')}
+                </datalist>
+                ${knownCars.length > 0 ? `
+                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1.5">
+                    ${knownCars.map(c => `
+                      <button type="button" onclick="document.getElementById('new-ord-car').value='${escapeHTML(c)}'"
+                        class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-orange-500 hover:text-slate-950 border border-slate-700 text-[11px] font-bold text-slate-300 whitespace-nowrap shrink-0">
+                        ${escapeHTML(c)}
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- 3. Was gemacht wird -->
+              <div>
+                <label class="block text-xs font-extrabold text-slate-300 mb-1">Was gemacht wird *</label>
+                <input type="text" name="title" required value="${escapeHTML(data.title)}" placeholder="z.B. Bremsen vorne + Ölwechsel"
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-bold focus:border-orange-500 focus:outline-none" />
+              </div>
+
+              <!-- 4. Preis (€) & Status -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-extrabold text-emerald-400 mb-1">Gesamtpreis (€)</label>
+                  <input type="number" step="0.01" min="0" name="price" value="${data.price}" placeholder="0.00"
+                    class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-black focus:border-orange-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-extrabold text-slate-300 mb-1">Status</label>
+                  <select name="status" class="w-full px-3 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold">
+                    ${STATUS_ORDER.map(k => `<option value="${k}" ${k === data.status ? 'selected' : ''}>${STATUS_META[k].label}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <!-- 5. Optional Date & Optional Time -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-400 mb-1">Datum (optional)</label>
+                  <input type="date" name="date" value="${data.date || ''}"
+                    class="w-full px-3 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-400 mb-1">Uhrzeit (optional)</label>
+                  <input type="time" name="time" value="${data.time || ''}"
+                    class="w-full px-3 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold" />
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 flex gap-2">
+              <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm">Abbrechen</button>
+              <button type="submit" class="flex-1 py-3 rounded-xl bg-orange-500 text-slate-950 font-black text-sm">Speichern</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function selectOwnerChip(ownerName) {
+      const ownerInp = document.getElementById('new-ord-owner');
+      const carInp = document.getElementById('new-ord-car');
+      if (ownerInp) ownerInp.value = ownerName;
+      // Auto-suggest last used car for this owner if car field is empty
+      if (carInp && !carInp.value.trim()) {
+        const match = appState.orders.find(o => o.ownerName === ownerName && o.carName);
+        if (match) carInp.value = match.carName;
+      }
+    }
+
+    function saveNewOrderForm(event, existingId) {
+      event.preventDefault();
+      const fd = new FormData(event.target);
+      const dateVal = fd.get('date') || '';
+      const existing = existingId ? appState.orders.find(o => o.id === existingId) : null;
+
+      const ordObj = {
+        id: existingId || generateId('ord'),
+        ownerName: fd.get('ownerName').trim(),
+        carName: fd.get('carName').trim(),
+        title: fd.get('title').trim(),
+        price: parseFloat(fd.get('price')) || 0,
+        status: fd.get('status'),
+        date: dateVal,
+        time: fd.get('time') || '',
+        createdAt: existing?.createdAt || getNowISO()
+      };
+
+      if (existingId) {
+        const idx = appState.orders.findIndex(o => o.id === existingId);
+        if (idx !== -1) appState.orders[idx] = ordObj;
+      } else {
+        appState.orders.unshift(ordObj);
+      }
+
+      if (dateVal) {
+        const p = dateVal.split('-');
+        if (p.length === 3) {
+          appState.calYear = parseInt(p[0], 10);
+          appState.calMonth = parseInt(p[1], 10) - 1;
+          appState.calSelectedDate = dateVal;
+        }
+      }
+
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Auftrag gespeichert!', 'success');
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. TAB 3: TEILE & BELEGE (GRUPPIERT PRO AUTO & INHABER + EINGEKLAPPTES ARCHIV)
+    // ----------------------------------------------------------------------------
+    function isPartFromArchivedOrder(part) {
+      if (!part.orderId) return false;
+      const ord = appState.orders.find(o => o.id === part.orderId);
+      return Boolean(ord && isOrderArchived(ord));
+    }
+
+    function groupPartsByCarAndOwner(partsList) {
+      const groupsMap = {};
+      partsList.forEach(p => {
+        const key = `${p.carName || 'Ohne Auto'}|||${p.ownerName || 'Ohne Name'}`;
+        if (!groupsMap[key]) {
+          groupsMap[key] = {
+            carName: p.carName || 'Ohne Auto',
+            ownerName: p.ownerName || 'Ohne Name',
+            items: []
+          };
+        }
+        groupsMap[key].items.push(p);
+      });
+      return Object.values(groupsMap);
+    }
+
+    function renderPartsTab() {
+      const container = document.getElementById('view-parts');
+
+      const activeParts = appState.parts.filter(p => !isPartFromArchivedOrder(p));
+      const archivedParts = appState.parts.filter(isPartFromArchivedOrder);
+
+      const toOrderCount = activeParts.filter(p => p.status === 'to_order').length;
+      const orderedCount = activeParts.filter(p => p.status === 'ordered').length;
+      const deliveredCount = activeParts.filter(p => p.status === 'delivered').length;
+
+      const filterChips = [
+        { key: 'ALL', label: `Aktive (${activeParts.length})` },
+        { key: 'to_order', label: `🛒 Zu bestellen (${toOrderCount})` },
+        { key: 'ordered', label: `🚚 Bestellt (${orderedCount})` },
+        { key: 'delivered', label: `✓ Geliefert (${deliveredCount})` }
+      ];
+
+      const q = (appState.partsSearch || '').trim().toLowerCase();
+      const filterFn = (p) => {
+        if (appState.partsFilter !== 'ALL' && p.status !== appState.partsFilter) return false;
+        if (!q) return true;
+        return `${p.name} ${p.partNumber} ${p.carName} ${p.ownerName}`.toLowerCase().includes(q);
+      };
+
+      const filteredActive = activeParts.filter(filterFn);
+      const filteredArchived = archivedParts.filter(filterFn);
+
+      const activeGroups = groupPartsByCarAndOwner(filteredActive);
+      const archivedGroups = groupPartsByCarAndOwner(filteredArchived);
+
+      container.innerHTML = `
+        <!-- Top Action Button -->
+        <button type="button" onclick="openPartFormModal()"
+          class="w-full py-3.5 px-4 rounded-2xl bg-orange-500 hover:bg-orange-400 active:scale-[0.99] text-slate-950 font-black text-sm shadow-lg shadow-orange-500/20">
+          + Ersatzteil / Lieferbeleg hinzufügen
+        </button>
+
+        <!-- Collapsible KI-Teilenummer-Checker -->
+        <div class="bg-slate-800 border border-slate-700/80 rounded-2xl overflow-hidden">
+          <button type="button" onclick="appState.checkerOpen = !appState.checkerOpen; renderPartsTab();"
+            class="w-full px-4 py-3 flex items-center justify-between text-left">
+            <div class="flex items-center gap-2">
+              <span class="text-base">🔍</span>
+              <div>
+                <div class="text-xs font-black text-white">KI-Teilenummer-Checker</div>
+                <div class="text-[10px] text-slate-400">Artikelnummer &amp; Fahrzeug-Passform prüfen</div>
+              </div>
+            </div>
+            <span class="text-xs font-black text-orange-400">${appState.checkerOpen ? '▲ Zuklappen' : '▼ Öffnen'}</span>
+          </button>
+
+          ${appState.checkerOpen ? renderPartsCheckerDrawer() : ''}
+        </div>
+
+        <!-- Search & Filter -->
+        <input type="text" value="${escapeHTML(appState.partsSearch)}"
+          oninput="appState.partsSearch = this.value; renderPartsTab();"
+          placeholder="🔍 Nach Teil, Artikelnummer, Auto oder Inhaber suchen..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs sm:text-sm text-white placeholder-slate-400 focus:border-orange-500 focus:outline-none" />
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          ${filterChips.map(c => `
+            <button type="button" onclick="appState.partsFilter='${c.key}'; renderPartsTab();"
+              class="px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${
+                appState.partsFilter === c.key
+                  ? 'bg-orange-500 text-slate-950'
+                  : 'bg-slate-800 text-slate-300 border border-slate-700'
+              }">${c.label}</button>
+          `).join('')}
+        </div>
+
+        <!-- Active Parts Grouped per Car & Owner -->
+        <div class="space-y-3.5">
+          ${activeGroups.length === 0 ? `
+            <div class="bg-slate-800/60 border border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-400">
+              Keine offenen Teile in dieser Ansicht.
+            </div>
+          ` : activeGroups.map(grp => `
+            <section class="bg-slate-800 border border-slate-700/80 rounded-2xl overflow-hidden shadow-md">
+              <div class="bg-slate-950/90 px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-orange-400 truncate">🚗 ${escapeHTML(grp.carName)}</div>
+                  <div class="text-[11px] font-bold text-slate-300 truncate">👤 ${escapeHTML(grp.ownerName)}</div>
+                </div>
+                <button type="button" onclick="openPartFormModal(null, { ownerName: '${escapeHTML(grp.ownerName)}', carName: '${escapeHTML(grp.carName)}' })"
+                  class="shrink-0 px-2.5 py-1 rounded-lg bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[11px] font-extrabold">
+                  + Teil
+                </button>
+              </div>
+
+              <div class="p-3 space-y-2.5">
+                ${grp.items.map(p => renderPartRow(p)).join('')}
+              </div>
+            </section>
+          `).join('')}
+        </div>
+
+        <!-- Collapsible Section: Teile aus archivierten Aufträgen -->
+        ${filteredArchived.length > 0 ? `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden mt-4">
+            <button type="button" onclick="appState.partsArchiveOpen = !appState.partsArchiveOpen; renderPartsTab();"
+              class="w-full px-4 py-3 flex items-center justify-between text-left bg-slate-800/50">
+              <span class="text-xs font-extrabold text-slate-300">
+                📦 Teile aus archivierten Aufträgen (${filteredArchived.length})
+              </span>
+              <span class="text-xs font-bold text-slate-400">${appState.partsArchiveOpen ? '▲ Zuklappen' : '▼ Anzeigen'}</span>
+            </button>
+
+            ${appState.partsArchiveOpen ? `
+              <div class="p-3 space-y-3 border-t border-slate-800">
+                ${archivedGroups.map(grp => `
+                  <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl overflow-hidden">
+                    <div class="bg-slate-950/60 px-3 py-2 border-b border-slate-800">
+                      <div class="text-[11px] font-bold text-slate-300 truncate">🚗 ${escapeHTML(grp.carName)} • 👤 ${escapeHTML(grp.ownerName)}</div>
+                    </div>
+                    <div class="p-2.5 space-y-2">
+                      ${grp.items.map(p => renderPartRow(p)).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderPartRow(part) {
+      const meta = PART_STATUS_META[part.status] || PART_STATUS_META.to_order;
+
+      return `
+        <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-white leading-snug">${escapeHTML(part.name)}</div>
+              ${part.partNumber ? `
+                <button type="button" onclick="copyText('${escapeHTML(part.partNumber)}', 'Artikelnummer kopiert')"
+                  class="mt-1 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] font-bold text-orange-300">
+                  📋 ${escapeHTML(part.partNumber)}
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="text-right shrink-0">
+              <div class="text-sm font-black text-white">${formatEuro(part.price)}</div>
+              <span class="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${meta.badgeClass}">
+                ${meta.label}
+              </span>
+            </div>
+          </div>
+
+          <!-- Status Progression + Receipt Photo + Edit/Delete -->
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              ${part.status === 'to_order' ? `
+                <button type="button" onclick="setPartStatus('${part.id}', 'ordered')"
+                  class="px-2.5 py-1.5 rounded-xl bg-orange-500 text-slate-950 text-[11px] font-black active:scale-95">
+                  ➔ Bestellt
+                </button>
+              ` : part.status === 'ordered' ? `
+                <button type="button" onclick="setPartStatus('${part.id}', 'delivered')"
+                  class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-black active:scale-95">
+                  ➔ Geliefert
+                </button>
+              ` : `
+                <span class="text-[11px] font-bold text-emerald-400">✓ Geliefert</span>
+              `}
+
+              ${part.receiptData ? `
+                <button type="button" onclick="openReceiptLightbox('${part.id}')"
+                  class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
+                  📄 Beleg ansehen
+                </button>
+              ` : `
+                <button type="button" onclick="openPartFormModal('${part.id}')"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold">
+                  📷 Beleg-Foto
+                </button>
+              `}
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="openPartFormModal('${part.id}')" class="text-xs font-bold text-orange-400 px-1">Edit</button>
+              <button type="button" onclick="deletePart('${part.id}')" class="text-xs font-bold text-rose-400 px-1">✕</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setPartStatus(partId, statusKey) {
+      const part = appState.parts.find(p => p.id === partId);
+      if (!part) return;
+      part.status = statusKey;
+      saveState();
+      renderAll();
+      showToast(`Teil: ${PART_STATUS_META[statusKey]?.label}`, 'success');
+    }
+
+    function deletePart(partId) {
+      appState.parts = appState.parts.filter(p => p.id !== partId);
+      saveState();
+      renderAll();
+      showToast('Teil gelöscht', 'info');
+    }
+
+    function renderPartsCheckerDrawer() {
+      const res = appState.checkerResult;
+      const encoded = encodeURIComponent((appState.checkerPartInput || '').trim() || 'HU7185X');
+
+      return `
+        <div class="p-3.5 pt-1 border-t border-slate-700/80 space-y-3 bg-slate-900/50">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeHTML(appState.checkerPartInput)}"
+              oninput="appState.checkerPartInput = this.value"
+              placeholder="Artikelnummer (z.B. HU 718/5 X)..."
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-mono font-bold" />
+            <input type="text" value="${escapeHTML(appState.checkerCarInput)}"
+              oninput="appState.checkerCarInput = this.value"
+              placeholder="Optional: Auto (z.B. Golf 7 1.4 TSI)..."
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" />
+          </div>
+
+          <button type="button" onclick="runPartAICheck()" ${appState.checkerLoading ? 'disabled' : ''}
+            class="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 disabled:opacity-60 text-slate-950 font-black text-xs flex items-center justify-center gap-2">
+            ${appState.checkerLoading
+              ? `<span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-slate-950 border-t-transparent rounded-full"></span><span>KI prüft...</span>`
+              : `<span>🔍 Mit Gemini KI prüfen</span>`
+            }
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <a href="https://www.daparto.de/Teilenummernsuche/Teile/Alle-Hersteller/${encoded}" target="_blank" rel="noopener noreferrer"
+              class="py-2 rounded-xl bg-slate-800 border border-slate-700 text-center text-[11px] font-bold text-slate-200">
+              ↗ Daparto
+            </a>
+            <a href="https://www.autodoc.de/search?keyword=${encoded}" target="_blank" rel="noopener noreferrer"
+              class="py-2 rounded-xl bg-slate-800 border border-slate-700 text-center text-[11px] font-bold text-slate-200">
+              ↗ Autodoc
+            </a>
+          </div>
+
+          ${res ? `
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-black text-white">${escapeHTML(res.partName)}</div>
+                <span class="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 text-[10px] font-black">${escapeHTML(res.verdict)}</span>
+              </div>
+              <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHTML(res.summary)}</p>
+              ${Array.isArray(res.compatibleCars) && res.compatibleCars.length > 0 ? `
+                <div class="text-[11px] text-slate-400">
+                  <strong class="text-slate-200">Passend für:</strong> ${escapeHTML(res.compatibleCars.join(', '))}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    async function runPartAICheck() {
+      const partNum = (appState.checkerPartInput || '').trim();
+      if (!partNum) {
+        showToast('Bitte Artikelnummer eingeben!', 'error');
+        return;
+      }
+      const carInfo = (appState.checkerCarInput || '').trim();
+
+      appState.checkerLoading = true;
+      appState.checkerResult = null;
+      renderPartsTab();
+
+      const prompt = `Du bist ein deutscher KFZ-Teile-Experte. Prüfe diese Artikelnummer auf Deutsch:
+Artikelnummer: ${partNum}
+Fahrzeug (optional): ${carInfo || 'Keines angegeben'}
+
+Antworte als JSON mit:
+- partName: Bezeichnung & Hersteller
+- verdict: Falls Fahrzeug angegeben "PASST", "PRÜFEN" oder "PASST NICHT", sonst "INFO"
+- summary: Kurze technische Info, Einbauort & ca. Preis
+- compatibleCars: Array mit 4 passenden Automodellen`;
+
+      const payload = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              partName: { type: 'STRING' },
+              verdict: { type: 'STRING' },
+              summary: { type: 'STRING' },
+              compatibleCars: { type: 'ARRAY', items: { type: 'STRING' } }
+            },
+            required: ['partName', 'verdict', 'summary', 'compatibleCars']
+          }
+        }
+      };
+
+      const apiKey = '';
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        appState.checkerResult = JSON.parse(json?.candidates?.[0]?.content?.parts?.[0]?.text);
+      } catch (e) {
+        appState.checkerResult = {
+          partName: partNum.toUpperCase(),
+          verdict: 'OFFLINE',
+          summary: 'KI-Check aktuell nicht erreichbar. Bitte nutze die direkten Buttons für Daparto oder Autodoc.',
+          compatibleCars: []
+        };
+      } finally {
+        appState.checkerLoading = false;
+        renderPartsTab();
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. PART & RECEIPT FORM MODAL + LIGHTBOX
+    // ----------------------------------------------------------------------------
+    let pendingReceipt = null;
+
+    function openPartFormModal(partId = null, prefill = {}) {
+      const existing = partId ? appState.parts.find(p => p.id === partId) : null;
+      const knownOwners = getKnownOwners();
+      const knownCars = getKnownCars();
+
+      pendingReceipt = existing && existing.receiptData ? {
+        name: existing.receiptName,
+        type: existing.receiptType,
+        data: existing.receiptData
+      } : null;
+
+      const data = existing || {
+        id: null,
+        ownerName: prefill.ownerName || knownOwners[0] || '',
+        carName: prefill.carName || knownCars[0] || '',
+        orderId: prefill.orderId || '',
+        name: '',
+        partNumber: '',
+        price: '',
+        status: 'to_order'
+      };
+
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.classList.remove('hidden');
+
+      modalRoot.innerHTML = `
+        <div class="fixed inset-0 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeModal()">
+          <form onsubmit="savePartForm(event, '${data.id || ''}')"
+            class="bg-slate-900 border-t sm:border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col animate-slide-up">
+
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+              <h2 class="text-lg font-black text-white">${existing ? 'Teil / Beleg bearbeiten' : 'Ersatzteil & Beleg'}</h2>
+              <button type="button" onclick="closeModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400">✕</button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-3.5">
+              <!-- Owner & Car Free-text + Datalist -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-orange-400 mb-1">Autoinhaber *</label>
+                  <input type="text" name="ownerName" list="part-owners-dl" required value="${escapeHTML(data.ownerName)}"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold" />
+                  <datalist id="part-owners-dl">${knownOwners.map(n => `<option value="${escapeHTML(n)}">`).join('')}</datalist>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-orange-400 mb-1">Auto *</label>
+                  <input type="text" name="carName" list="part-cars-dl" required value="${escapeHTML(data.carName)}"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold" />
+                  <datalist id="part-cars-dl">${knownCars.map(c => `<option value="${escapeHTML(c)}">`).join('')}</datalist>
+                </div>
+              </div>
+
+              <!-- Optional Link to Order -->
+              <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1">Auftrag zuordnen (optional)</label>
+                <select name="orderId" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold">
+                  <option value="">-- Kein Auftrag verknüpft --</option>
+                  ${appState.orders.map(o => `<option value="${o.id}" ${o.id === data.orderId ? 'selected' : ''}>${escapeHTML(o.ownerName)}: ${escapeHTML(o.title)}</option>`).join('')}
+                </select>
+              </div>
+
+              <!-- Camera / PDF Receipt Upload -->
+              <div class="bg-slate-800/80 border-2 border-dashed border-orange-500/40 rounded-2xl p-3 text-center">
+                <label class="cursor-pointer block">
+                  <input type="file" accept="image/*,application/pdf" capture="environment" onchange="handleReceiptUpload(event)" class="hidden" />
+                  <div class="text-xs font-extrabold text-orange-300">📷 Lieferbeleg / Rechnung abfotografieren oder PDF wählen</div>
+                </label>
+                <div id="part-receipt-tag" class="mt-2 ${pendingReceipt ? '' : 'hidden'}">
+                  ${pendingReceipt ? `
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-xs text-emerald-300 font-bold">
+                      <span>✓ ${escapeHTML(pendingReceipt.name)}</span>
+                      <button type="button" onclick="clearPendingReceipt()" class="text-rose-400 ml-1">✕</button>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Part Name -->
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Teil / Bezeichnung *</label>
+                <input type="text" name="name" required value="${escapeHTML(data.name)}" placeholder="z.B. MANN Ölfilter HU 718/5 X"
+                  class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-bold" />
+              </div>
+
+              <!-- Part Number, Price & Status -->
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Artikel-Nr.</label>
+                  <input type="text" name="partNumber" value="${escapeHTML(data.partNumber)}" placeholder="HU 718/5 X"
+                    class="w-full px-2.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Preis (€)</label>
+                  <input type="number" step="0.01" min="0" name="price" value="${data.price}" placeholder="0.00"
+                    class="w-full px-2.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Status</label>
+                  <select name="status" class="w-full px-2 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold">
+                    <option value="to_order" ${data.status === 'to_order' ? 'selected' : ''}>Zu bestellen</option>
+                    <option value="ordered" ${data.status === 'ordered' ? 'selected' : ''}>Bestellt</option>
+                    <option value="delivered" ${data.status === 'delivered' ? 'selected' : ''}>Geliefert</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 flex gap-2">
+              <button type="button" onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm">Abbrechen</button>
+              <button type="submit" class="flex-1 py-3 rounded-xl bg-orange-500 text-slate-950 font-black text-sm">Speichern</button>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    async function handleReceiptUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const tag = document.getElementById('part-receipt-tag');
+      tag.classList.remove('hidden');
+      tag.innerHTML = `<span class="text-xs text-orange-300 animate-pulse">Foto wird komprimiert...</span>`;
+      try {
+        const res = await processReceiptFile(file);
+        pendingReceipt = res;
+        tag.innerHTML = `
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-xs text-emerald-300 font-bold">
+            <span>✓ ${escapeHTML(res.name)}</span>
+            <button type="button" onclick="clearPendingReceipt()" class="text-rose-400 ml-1">✕</button>
+          </div>
+        `;
+      } catch (err) {
+        tag.innerHTML = `<span class="text-xs text-rose-400">${escapeHTML(err.message)}</span>`;
+      }
+    }
+
+    function clearPendingReceipt() {
+      pendingReceipt = null;
+      const tag = document.getElementById('part-receipt-tag');
+      if (tag) tag.classList.add('hidden');
+    }
+
+    function savePartForm(event, existingId) {
+      event.preventDefault();
+      const fd = new FormData(event.target);
+
+      const partObj = {
+        id: existingId || generateId('part'),
+        ownerName: fd.get('ownerName').trim(),
+        carName: fd.get('carName').trim(),
+        orderId: fd.get('orderId') || '',
+        name: fd.get('name').trim(),
+        partNumber: fd.get('partNumber').trim(),
+        price: parseFloat(fd.get('price')) || 0,
+        status: fd.get('status'),
+        receiptName: pendingReceipt ? pendingReceipt.name : '',
+        receiptType: pendingReceipt ? pendingReceipt.type : '',
+        receiptData: pendingReceipt ? pendingReceipt.data : ''
+      };
+
+      if (existingId) {
+        const idx = appState.parts.findIndex(p => p.id === existingId);
+        if (idx !== -1) appState.parts[idx] = partObj;
+      } else {
+        appState.parts.unshift(partObj);
+      }
+
+      saveState();
+      closeModal();
+      renderAll();
+      showToast('Ersatzteil gespeichert!', 'success');
+    }
+
+    function openReceiptLightbox(partId) {
+      const part = appState.parts.find(p => p.id === partId);
+      if (!part || !part.receiptData) return;
+
+      const isPdf = part.receiptType === 'application/pdf';
+      const lb = document.getElementById('lightbox-root');
+      lb.classList.remove('hidden');
+
+      lb.innerHTML = `
+        <div class="p-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[11px] font-extrabold text-orange-400 truncate">👤 ${escapeHTML(part.ownerName)} • 🚗 ${escapeHTML(part.carName)}</div>
+            <div class="text-sm font-black text-white truncate">${escapeHTML(part.name)} (${formatEuro(part.price)})</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <a href="${part.receiptData}" download="${escapeHTML(part.receiptName || 'Beleg')}"
+              class="px-3 py-2 rounded-xl bg-orange-500 text-slate-950 text-xs font-black">Speichern</a>
+            <button type="button" onclick="closeLightbox()" class="p-2 rounded-xl bg-slate-800 text-white">✕</button>
+          </div>
+        </div>
+        <div class="flex-1 overflow-auto flex items-center justify-center p-4">
+          ${isPdf
+            ? `<iframe src="${part.receiptData}" class="w-full h-full rounded-xl bg-white" title="PDF Beleg"></iframe>`
+            : `<img src="${part.receiptData}" alt="Lieferbeleg" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl" />`
+          }
+        </div>
+      `;
+    }
+
+    function closeLightbox() {
+      const lb = document.getElementById('lightbox-root');
+      lb.classList.add('hidden');
+      lb.innerHTML = '';
+    }
+
+    // ----------------------------------------------------------------------------
+    // 10. TAB 4: FINANZEN (MONATLICH AKTUALISIEREND + JSON BACKUP IM KOPFBEREICH)
+    // ----------------------------------------------------------------------------
+    function formatFinancePeriodLabel(period) {
+      if (period === 'ALL') return 'Gesamt (Alle Aufträge)';
+      const [y, m] = period.split('-').map(Number);
+      return `${MONTH_NAMES_DE[(m || 1) - 1]} ${y}`;
+    }
+
+    function shiftFinanceMonth(delta) {
+      const curr = appState.financePeriod === 'ALL' ? '2026-12' : appState.financePeriod;
+      let [y, m] = curr.split('-').map(Number);
+      m += delta;
+      if (m < 1) { m = 12; y -= 1; }
+      if (m > 12) { m = 1; y += 1; }
+      appState.financePeriod = `${y}-${String(m).padStart(2, '0')}`;
+      renderFinanceTab();
+    }
+
+    function renderFinanceTab() {
+      const container = document.getElementById('view-finance');
+      const period = appState.financePeriod;
+
+      // Filter orders by selected month or ALL
+      const periodOrders = appState.orders.filter(o => {
+        if (period === 'ALL') return true;
+        return (o.date || '').startsWith(period);
+      });
+
+      const periodOrderIds = new Set(periodOrders.map(o => o.id));
+
+      // 1. Offen (€) = rechnung_offen + geld_offen (plus active orders)
+      const openOrders = periodOrders.filter(o => o.status !== 'bezahlt');
+      const openSum = openOrders.reduce((s, o) => s + (Number(o.price) || 0), 0);
+
+      // 2. Bezahlt (€)
+      const paidOrders = periodOrders.filter(o => o.status === 'bezahlt');
+      const paidSum = paidOrders.reduce((s, o) => s + (Number(o.price) || 0), 0);
+
+      // 3. Teile-Ausgaben (€)
+      const periodParts = period === 'ALL'
+        ? appState.parts
+        : appState.parts.filter(p => p.orderId && periodOrderIds.has(p.orderId));
+      const partsExpenseSum = periodParts.reduce((s, p) => s + (Number(p.price) || 0), 0);
+
+      container.innerHTML = `
+        <!-- Header with Month Switcher & JSON Backup Buttons -->
+        <div class="bg-slate-800 border border-slate-700/80 rounded-2xl p-3 space-y-2.5 shadow-md">
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="shiftFinanceMonth(-1)"
+              class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 font-black active:scale-95">
+              ◀
+            </button>
+
+            <div class="text-center">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-orange-400">Finanzen</div>
+              <h2 class="text-base sm:text-lg font-black text-white">${formatFinancePeriodLabel(period)}</h2>
+            </div>
+
+            <button type="button" onclick="shiftFinanceMonth(1)"
+              class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200 font-black active:scale-95">
+              ▶
+            </button>
+          </div>
+
+          <!-- Quick Month Chips -->
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            ${[
+              { key: '2026-11', label: 'Nov 2026' },
+              { key: '2026-12', label: 'Dez 2026' },
+              { key: '2027-01', label: 'Jan 2027' },
+              { key: 'ALL', label: 'Gesamt' }
+            ].map(ch => `
+              <button type="button" onclick="appState.financePeriod='${ch.key}'; renderFinanceTab();"
+                class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                  period === ch.key ? 'bg-orange-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'
+                }">${ch.label}</button>
+            `).join('')}
+          </div>
+
+          <!-- JSON Backup Export / Import in Header -->
+          <div class="pt-2 border-t border-slate-700/70 grid grid-cols-2 gap-2">
+            <button type="button" onclick="exportBackupJSON()"
+              class="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-emerald-400">
+              ⬇ Backup (.json)
+            </button>
+            <label class="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200 text-center cursor-pointer">
+              <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+              <span>⬆ Backup laden</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3 Clear KPIs: Offen (€), Bezahlt (€), Teile-Ausgaben (€) -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-800 border border-orange-500/40 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-extrabold uppercase text-orange-400">Offen</div>
+            <div class="text-base sm:text-lg font-black text-orange-300 mt-0.5">${formatEuro(openSum)}</div>
+          </div>
+
+          <div class="bg-slate-800 border border-emerald-500/40 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-extrabold uppercase text-emerald-400">Bezahlt</div>
+            <div class="text-base sm:text-lg font-black text-emerald-400 mt-0.5">${formatEuro(paidSum)}</div>
+          </div>
+
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 text-center">
+            <div class="text-[10px] font-extrabold uppercase text-rose-400">Teile</div>
+            <div class="text-base sm:text-lg font-black text-white mt-0.5">${formatEuro(partsExpenseSum)}</div>
+          </div>
+        </div>
+
+        <!-- Monthly Orders List with 1-Click "Als bezahlt markieren" -->
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-black uppercase tracking-wider text-slate-400 px-1">
+            Aufträge in ${formatFinancePeriodLabel(period)} (${periodOrders.length})
+          </h3>
+
+          ${periodOrders.length === 0 ? `
+            <div class="bg-slate-800/60 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+              Keine Aufträge in diesem Zeitraum.
+            </div>
+          ` : periodOrders.map(ord => {
+            const meta = STATUS_META[ord.status] || STATUS_META.teile_bestellen;
+            const isPaid = ord.status === 'bezahlt';
+
+            return `
+              <div onclick="openOrderDetailModal('${ord.id}')" role="button" tabindex="0"
+                class="bg-slate-800 border border-slate-700/80 rounded-2xl p-3.5 space-y-2.5 cursor-pointer">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-sm font-black text-white truncate">👤 ${escapeHTML(ord.ownerName)}</div>
+                    <div class="text-[11px] font-bold text-orange-400 truncate">🚗 ${escapeHTML(ord.carName)}</div>
+                    <div class="text-xs text-slate-300 truncate mt-0.5">${escapeHTML(ord.title)}</div>
+                  </div>
+
+                  <div class="text-right shrink-0">
+                    <div class="text-base font-black ${isPaid ? 'text-emerald-400' : 'text-white'}">
+                      ${formatEuro(ord.price)}
+                    </div>
+                    <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${meta.badgeClass}">
+                      ${meta.label}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-700/70 flex items-center justify-between gap-2">
+                  <span class="text-[11px] text-slate-400">${ord.date ? `📅 ${formatDateDE(ord.date)}` : 'Ohne Datum'}</span>
+
+                  ${!isPaid ? `
+                    <button type="button" onclick="event.stopPropagation(); advanceOrderStatus('${ord.id}', 'bezahlt')"
+                      class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black active:scale-95">
+                      💶 Als bezahlt markieren
+                    </button>
+                  ` : `
+                    <span class="text-xs font-extrabold text-emerald-400">✓ Bezahlt</span>
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 11. BACKUP EXPORT / IMPORT & MODAL CLOSE
+    // ----------------------------------------------------------------------------
+    function exportBackupJSON() {
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        app: 'WerkstattPlanerLite',
+        data: { orders: appState.orders, parts: appState.parts }
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `WerkstattPlaner_Backup_${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup heruntergeladen!', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const payload = parsed.data || parsed;
+          if (!Array.isArray(payload.orders)) throw new Error('Ungültige Backup-Datei');
+          appState.orders = payload.orders || [];
+          appState.parts = payload.parts || [];
+          saveState();
+          renderAll();
+          showToast('Backup geladen!', 'success');
+        } catch (err) {
+          showToast('Fehler: ' + err.message, 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function closeModal() {
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.classList.add('hidden');
+      modalRoot.innerHTML = '';
+    }
+
+    // ----------------------------------------------------------------------------
+    // 12. PWA MANIFEST & INITIALIZATION
+    // ----------------------------------------------------------------------------
+    function injectPWAManifest() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#0f172a"/>
+          <path d="M314 134a21 21 0 0 0 0 30l34 34a21 21 0 0 0 30 0l80-80a128 128 0 0 1-169 169l-147 147a45 45 0 0 1-64-64l147-147a128 128 0 0 1 169-169l-80 80z" fill="none" stroke="#f97316" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: 'WerkstattPlaner',
+          short_name: 'WerkstattPlaner',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {}
+    }
+
+    function initApp() {
+      injectPWAManifest();
+      const saved = loadState();
+      if (saved && Array.isArray(saved.orders)) {
+        appState.orders = saved.orders;
+        appState.parts = saved.parts || [];
+      } else {
+        const sample = createSampleData();
+        appState.orders = sample.orders;
+        appState.parts = sample.parts;
+        saveState();
+      }
+      switchTab('calendar');
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
